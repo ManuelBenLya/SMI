@@ -7,9 +7,8 @@ echo "Aplicando migraciones de base de datos (alembic upgrade head)..."
 alembic upgrade head
 
 # Render (y otras plataformas) indican el puerto en $PORT; en local se usa 8000.
-# --proxy-headers + --forwarded-allow-ips: detrás del proxy de Render la IP del cliente llega
-# en X-Forwarded-For; sin esto la API veía siempre la IP del proxy (IP de los agentes y
-# límite de intentos de login por IP). El contenedor solo es accesible a través del proxy.
+# --no-proxy-headers: la IP real del cliente (X-Forwarded-For) la obtiene la propia app, solo de
+# los proxies de PROXIES_DE_CONFIANZA (ver app/main.py). Antes uvicorn confiaba en cualquiera
+# (--forwarded-allow-ips "*") y se podía falsear la IP para saltarse el límite de intentos.
 echo "Arrancando la API en el puerto ${PORT:-8000}..."
-exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" \
-    --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}"
+exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --no-proxy-headers

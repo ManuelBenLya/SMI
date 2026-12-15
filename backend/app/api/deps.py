@@ -10,7 +10,7 @@ from jwt.exceptions import InvalidTokenError
 from sqlalchemy.orm import Session
 
 from app.core.security import TIPO_SESION, decodificar_token, huella_password
-from app.db.database import get_db
+from app.db.database import get_db, soltar_conexion
 from app.models.enums import RolUsuario
 from app.models.models import Usuario
 
@@ -46,6 +46,7 @@ def get_current_user(
     if not hmac.compare_digest(payload["pv"], huella_password(usuario.password_hash)):
         raise credentials_exception
 
+    soltar_conexion(db)
     return usuario
 
 
@@ -64,8 +65,8 @@ def require_admin(current_user: Usuario = Depends(get_current_user)) -> Usuario:
 
 def ip_cliente(request: Request) -> Optional[str]:
     """
-    IP de quien hace la petición. Detrás del proxy de Render llega en X-Forwarded-For y uvicorn
-    la pone en request.client al arrancar con --proxy-headers (ver docker-entrypoint.sh).
+    IP de quien hace la petición. Detrás del proxy de Render llega en X-Forwarded-For y el
+    middleware de proxies de app/main.py la pone en request.client (ver PROXIES_DE_CONFIANZA).
     """
     return request.client.host if request.client else None
 

@@ -9,7 +9,7 @@ from app.api.metricas import verificar_token_servidor
 from app.crud import accion as crud_accion
 from app.crud import servicio as crud_servicio
 from app.crud.servidor import ids_servidores_visibles
-from app.db.database import get_db
+from app.db.database import get_db, soltar_conexion
 from app.models.models import Servidor, Usuario
 from app.schemas.servicio import AccionResponse, ComprobacionAgente, InformeServicios, ResultadoAccion, ServicioVigiladoResponse
 from app.services.alertas_servicios import notificar_alertas_servicios_bg
@@ -34,6 +34,8 @@ def registrar_servicios(
         background_tasks.add_task(notificar_alertas_servicios_bg, servidor.id, eventos)
     comprobaciones = [ComprobacionAgente.model_validate(c).model_dump() for c in servidor.comprobaciones_http]
     nuevas = sum(1 for evento in eventos if evento.tipo == "nueva")
+    # Las notificaciones abren otra sesión: la de la petición no debe retener su conexión
+    soltar_conexion(db)
     return {"status": "ok", "alertas": nuevas, "comprobaciones": comprobaciones}
 
 

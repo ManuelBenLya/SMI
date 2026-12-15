@@ -11,7 +11,7 @@ from app.core.tiempo import a_utc, a_utc_sin_zona, ahora_utc
 from app.crud import accion as crud_accion
 from app.crud import metrica as crud_metrica
 from app.crud.servidor import hash_token, ids_servidores_visibles
-from app.db.database import get_db
+from app.db.database import get_db, soltar_conexion
 from app.models.models import MetricaHardware, Servidor, Usuario
 from app.schemas.metrica import MetricaCreate, MetricaResponse, SerieMetricas
 from app.services import lineas_base
@@ -41,6 +41,7 @@ def verificar_token_servidor(
             detail="Token de servidor inválido o máquina no registrada"
         )
 
+    soltar_conexion(db)
     return servidor
 
 
@@ -67,8 +68,8 @@ def registrar_metrica(
     delega la evaluación de las alertas a una tarea en segundo plano
     para no bloquear la respuesta al agente.
     """
-    # Detrás de un proxy (Render) la IP real llega en X-Forwarded-For; uvicorn la aplica
-    # gracias a --forwarded-allow-ips (ver docker-entrypoint.sh)
+    # Detrás de un proxy (Render) la IP real llega en X-Forwarded-For; la aplica el
+    # middleware de proxies de app/main.py (ver PROXIES_DE_CONFIANZA)
     ip_real = request.client.host if request.client else None
     if ip_real and servidor.ip_direccion != ip_real:
         servidor.ip_direccion = ip_real
@@ -81,7 +82,10 @@ def registrar_metrica(
         background_tasks.add_task(evaluar_alertas_bg, servidor.id)
 
     # Las acciones pedidas desde el panel viajan en esta respuesta: el agente no escucha conexiones
-    return {"status": "ok", "ordenes": crud_accion.ordenes_para_agente(db, servidor)}
+    ordenes = crud_accion.ordenes_para_agente(db, servidor)
+    # La evaluación de alertas abre otra sesión: la de la petición no debe retener su conexión
+    soltar_conexion(db)
+    return {"status": "ok", "ordenes": ordenes}
 
 
 @router.get("/serie", response_model=SerieMetricas)

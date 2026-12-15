@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api import auditoria, usuarios, servidores, metricas, alertas, servicios
 from app.core.config import settings
+from app.core.limite_cuerpo import LimiteCuerpo
 from app.services.lineas_base import bucle_lineas_base
 from app.services.mantenimiento import bucle_mantenimiento
 from app.services.motor_alertas import bucle_alertas
@@ -33,9 +35,20 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API de Monitorización de Infraestructura (SMI)",
     description="Backend centralizado para la gestión de servidores y métricas de hardware.",
-    version="1.3.0",
+    version="1.3.1",
     lifespan=lifespan,
 )
+
+# Los middlewares se ejecutan en orden inverso al que se añaden: CORS (el último) envuelve a
+# todos, así que también las respuestas 413 llevan sus cabeceras.
+app.add_middleware(
+    LimiteCuerpo,
+    limite=settings.LIMITE_CUERPO_BYTES,
+    limites_por_ruta={"/api/servicios": settings.LIMITE_CUERPO_SERVICIOS_BYTES},
+)
+# IP real del cliente detrás de los proxies de confianza (ver PROXIES_DE_CONFIANZA). Se hace aquí
+# y no con --proxy-headers de uvicorn para que no dependa de cómo se arranca la API.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.proxies_de_confianza_lista)
 
 # El frontend (Next.js) se sirve desde otro origen, así que hace falta CORS.
 # Los orígenes se configuran con CORS_ORIGINS. allow_credentials=False porque la

@@ -1,9 +1,40 @@
-from pydantic import BaseModel, ConfigDict, Field
+import math
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
 from app.core.tiempo import FechaUTC
+
+MAX_DISCOS = 64
+CAMPOS_NUMERICOS_DISCO = ("usage_pct", "free_gb", "os_gb", "logs_gb", "db_gb")
+
+
+def _limpiar_discos(valor):
+    """
+    Particiones de la lectura, tal como las envía el agente. Se guardan en la BD en cada lectura,
+    así que se conservan solo sus campos (con valores sencillos) y como mucho MAX_DISCOS: antes
+    se aceptaba cualquier JSON y una sola lectura podía ocupar megas.
+    """
+    if not isinstance(valor, list):
+        return valor  # None pasa; cualquier otro tipo lo rechaza la validación (422)
+    discos = []
+    for disco in valor:
+        if not isinstance(disco, dict):
+            continue
+        limpio = {}
+        if isinstance(disco.get("device"), str) and disco["device"].strip():
+            limpio["device"] = disco["device"].strip()[:255]
+        for campo in CAMPOS_NUMERICOS_DISCO:
+            dato = disco.get(campo)
+            if isinstance(dato, (int, float)) and not isinstance(dato, bool) and math.isfinite(dato):
+                limpio[campo] = round(float(dato), 2)
+        if limpio:
+            discos.append(limpio)
+            if len(discos) == MAX_DISCOS:
+                break
+    return discos or None
 
 
 class MetricaCreate(BaseModel):
@@ -23,6 +54,11 @@ class MetricaCreate(BaseModel):
     # None indica que el backend debe generar el timestamp en UTC. El agente solo lo envía
     # al reenviar lecturas que guardó mientras el backend no respondía.
     tiempo: datetime | None = None
+
+    @field_validator("discos_json", mode="before")
+    @classmethod
+    def limpiar_discos(cls, valor):
+        return _limpiar_discos(valor)
 
 
 class MetricaResponse(MetricaCreate):

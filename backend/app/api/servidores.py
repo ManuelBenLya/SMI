@@ -13,7 +13,7 @@ from app.crud import alerta as crud_alerta
 from app.crud import comprobacion as crud_comprobacion
 from app.crud import servicio as crud_servicio
 from app.crud import servidor as crud_servidor
-from app.db.database import get_db
+from app.db.database import get_db, soltar_conexion
 from app.models.models import Empresa, Servidor, Usuario
 from app.schemas.servidor import (
     AsignarUsuariosRequest,
@@ -55,6 +55,7 @@ def get_servidor_admin(
     ).first()
     if not servidor:
         raise HTTPException(status_code=404, detail="Servidor no encontrado.")
+    soltar_conexion(db)
     return servidor
 
 def get_servidor_permitido(
@@ -73,6 +74,7 @@ def get_servidor_permitido(
     )
     if not servidor:
         raise HTTPException(status_code=404, detail="Servidor no encontrado o sin acceso.")
+    soltar_conexion(db)
     return servidor
 
 
