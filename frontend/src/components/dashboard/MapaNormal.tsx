@@ -19,19 +19,33 @@ const TIPOS_DIA = [
 const COLUMNA = 'w-9 sm:w-[104px]';
 const SANGRIA = 'pl-[38px] sm:pl-[106px]';
 
-// Intensidad del color de acento: de casi transparente (0) a casi opaco (el máximo de la métrica)
-const opacidad = (valor: number, maximo: number) => 0.1 + 0.8 * Math.min(1, Math.max(0, valor / maximo));
+/*
+ * Colores de semáforo según lo cerca que está lo normal de su límite de aviso (variables
+ * --c-calor-* de globals.css, una versión de cada tema): verde lejos del límite (más tenue
+ * cuanto más bajo), ámbar al acercarse y rojo al llegar.
+ */
+const VERDE_HASTA = 0.6;
+const AMBAR_EN = 0.85;
+const mezcla = (a: string, b: string, t: number) =>
+  `color-mix(in oklab, rgb(var(--c-calor-${b})) ${Math.round(t * 100)}%, rgb(var(--c-calor-${a})))`;
 
-/** Escala de cada métrica: hasta 100 % para CPU y RAM, o el máximo habitual de la latencia. */
-function maximoDe(metrica: MetricaDinamica, franjas: FranjaLineaBase[]) {
-  const mayor = Math.max(1, ...franjas.map((f) => f.q50));
-  if (metrica === 'red') return Math.ceil(mayor / 10) * 10;
-  return Math.min(100, Math.ceil(mayor / 10) * 10);
+function colorCelda(valor: number, aviso: number): string {
+  const t = Math.min(1, Math.max(0, valor / aviso));
+  if (t < VERDE_HASTA) return `rgb(var(--c-calor-ok) / ${(0.2 + 0.8 * (t / VERDE_HASTA)).toFixed(2)})`;
+  if (t < AMBAR_EN) return mezcla('ok', 'warn', (t - VERDE_HASTA) / (AMBAR_EN - VERDE_HASTA));
+  return mezcla('warn', 'danger', (t - AMBAR_EN) / (1 - AMBAR_EN));
 }
 
-function Celda({ franja, maximo, actual, elegida, onElegir }: {
+// La misma escala, para la leyenda de cada métrica
+const DEGRADADO = `linear-gradient(to right, rgb(var(--c-calor-ok) / 0.2), rgb(var(--c-calor-ok)) ${VERDE_HASTA * 100}%, rgb(var(--c-calor-warn)) ${AMBAR_EN * 100}%, rgb(var(--c-calor-danger)))`;
+
+/** Límite de aviso del servidor para cada métrica (los valores por defecto si no tiene). */
+const avisoDe = (servidor: Servidor, metrica: MetricaDinamica) =>
+  metrica === 'cpu' ? servidor.aviso_cpu ?? 80 : metrica === 'ram' ? servidor.aviso_ram ?? 85 : servidor.aviso_red ?? 300;
+
+function Celda({ franja, aviso, actual, elegida, onElegir }: {
   franja: FranjaLineaBase | undefined;
-  maximo: number;
+  aviso: number;
   actual: boolean;
   elegida: boolean;
   onElegir: () => void;
@@ -47,7 +61,7 @@ function Celda({ franja, maximo, actual, elegida, onElegir }: {
       className={`h-6 min-w-0 flex-1 rounded-[3px] outline-offset-1 ${aprendida ? '' : 'bg-raised'} ${
         actual ? 'outline outline-2 outline-title' : elegida ? 'outline outline-1 outline-light' : ''
       }`}
-      style={aprendida ? { backgroundColor: `rgb(var(--c-main) / ${opacidad(franja.q50, maximo)})` } : undefined}
+      style={aprendida ? { backgroundColor: colorCelda(franja.q50, aviso) } : undefined}
     />
   );
 }
@@ -63,7 +77,7 @@ export default function MapaNormal({ servidor }: { servidor: Servidor }) {
   const datos = linea.datos;
 
   const titulo = 'Lo normal de cada hora';
-  const extra = <span className="font-mono text-xs text-light">mediana de las últimas 4 semanas · hora peninsular</span>;
+  const extra = <span className="font-mono text-xs text-light">verde: lejos del aviso · ámbar: cerca · rojo: en el límite</span>;
 
   if (!datos) {
     return (
@@ -106,8 +120,7 @@ export default function MapaNormal({ servidor }: { servidor: Servidor }) {
           ))}
         </div>
         {metricas.map((m) => {
-          const franjas = todas.filter((f) => f.metrica === m.clave);
-          const maximo = maximoDe(m.clave, franjas);
+          const aviso = avisoDe(servidor, m.clave);
           return (
             <div key={m.clave} className="flex flex-col gap-[2px]">
               {/* Métrica y su escala */}
@@ -115,8 +128,8 @@ export default function MapaNormal({ servidor }: { servidor: Servidor }) {
                 <span className="text-xs font-medium text-text">{m.etiqueta}</span>
                 <span className="flex items-center gap-1.5 font-mono text-[10px] text-light">
                   0 {m.unidad}
-                  <span aria-hidden className="h-1.5 w-16 rounded-sm sm:w-24" style={{ backgroundImage: 'linear-gradient(to right, rgb(var(--c-main) / 0.1), rgb(var(--c-main) / 0.9))' }} />
-                  {maximo} {m.unidad}
+                  <span aria-hidden className="h-1.5 w-16 rounded-sm sm:w-24" style={{ backgroundImage: DEGRADADO }} />
+                  aviso {aviso} {m.unidad}
                 </span>
               </div>
               {TIPOS_DIA.map((tipo) => (
@@ -131,7 +144,7 @@ export default function MapaNormal({ servidor }: { servidor: Servidor }) {
                       <Celda
                         key={h}
                         franja={buscar(m.clave, numero)}
-                        maximo={maximo}
+                        aviso={aviso}
                         actual={numero === datos.franja_actual}
                         elegida={elegida.metrica === m.clave && elegida.franja === numero}
                         onElegir={() => setEleccion({ metrica: m.clave, franja: numero })}
@@ -155,6 +168,7 @@ export default function MapaNormal({ servidor }: { servidor: Servidor }) {
           <span className="ml-auto flex items-center gap-1.5 text-light">
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm bg-raised" /> aún aprendiendo o irregular
           </span>
+          <span className="w-full text-light">Cada casilla es lo normal de esa hora (mediana de las últimas 4 semanas, hora peninsular).</span>
         </div>
       </div>
     </Panel>

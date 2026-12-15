@@ -22,6 +22,10 @@
     --c-ok: 14 122 82;          /* #0E7A52 */
     --c-warn: 150 88 0;         /* #965800 */
     --c-danger: 196 43 43;      /* #C42B2B */
+    /* Rellenos del mapa de lo normal: más vivos que los de texto, que van oscurecidos para leerse */
+    --c-calor-ok: 34 160 107;   /* #22A06B */
+    --c-calor-warn: 240 170 40; /* #F0AA28 */
+    --c-calor-danger: 226 72 72; /* #E24848 */
     color-scheme: light;
   }
 
@@ -39,6 +43,9 @@
     --c-ok: 61 220 151;         /* #3DDC97 */
     --c-warn: 255 181 71;       /* #FFB547 */
     --c-danger: 255 107 107;    /* #FF6B6B */
+    --c-calor-ok: 61 220 151;
+    --c-calor-warn: 255 181 71;
+    --c-calor-danger: 255 107 107;
     color-scheme: dark;
   }
 
