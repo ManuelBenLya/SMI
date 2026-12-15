@@ -35,6 +35,8 @@ export interface Perfil {
   ramTotalMb: number;
   /** Subida de CPU en los dos primeros minutos de cada hora (tareas de cron). */
   cron?: number;
+  /** Tarea de todas las noches (horas peninsulares) que sube la CPU hasta `cpu`: una copia de seguridad, por ejemplo. */
+  tareaDiaria?: { desde: number; hasta: number; cpu: number };
   discos: PerfilDisco[]; // el primero es el principal (/ o C:\)
 }
 
@@ -144,6 +146,14 @@ export function valor(sim: Simulado, metrica: MetricaSimulada, t: number, ventan
   if (metrica === 'cpu' && perfil.cron) {
     const minuto = (t / MIN) % 60;
     if (minuto < 2) v += perfil.cron * Math.min(1, (2 * MIN) / Math.max(ventana, 2 * MIN));
+  }
+
+  if (metrica === 'cpu' && perfil.tareaDiaria) {
+    const { desde, hasta, cpu } = perfil.tareaDiaria;
+    // Minutos dentro de la tarea (negativo fuera), con rampas de un par de minutos al empezar y al acabar
+    const dentro = Math.min(hora - desde, hasta - hora) * 60;
+    const peso = Math.min(1, Math.max(0, (dentro + 1) / 2));
+    if (peso > 0) v += peso * (Math.max(v, cpu + 0.5 * nivel.ruido * ruido(perfil.semilla + 211, t, ventana)) - v);
   }
 
   for (const pico of sim.picos) {

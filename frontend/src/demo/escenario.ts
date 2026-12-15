@@ -151,11 +151,14 @@ const SERVIDORES: DefServidor[] = [
   },
   {
     clave: 'db01', nombre: 'db-01', ip: '10.0.2.21',
-    reglas: { aviso_cpu: 75, umbral_cpu: 90, aviso_ram: 90, umbral_ram: 97, aviso_red: 200, umbral_red: 800 },
+    // Duración de 60 min: la copia nocturna (02:04-02:57) pasa del aviso de CPU todas las noches, pero sus
+    // 53 min son menos del 90 % de la ventana y no alerta; el mapa de lo normal la enseña en rojo
+    reglas: { aviso_cpu: 75, umbral_cpu: 90, aviso_ram: 90, umbral_ram: 97, aviso_red: 200, umbral_red: 800, alerta_duracion_min: 60 },
     acceso: ['laura', 'javier', 'marta'], permiteAcciones: false, so: 'linux', diasDatos: 45,
     perfil: {
       semilla: 37, forma: 'oficina', cpu: { base: 14, amplitud: 26, ruido: 6 }, ram: { base: 72, amplitud: 8, ruido: 2 },
       red: { base: 5, amplitud: 2, ruido: 1.5 }, ramTotalMb: 32768, cron: 8,
+      tareaDiaria: { desde: 2 + 4 / 60, hasta: 2 + 57 / 60, cpu: 84 },
       discos: [
         { device: '/', totalGb: 250, usadoGb: 220, gbDia: 2.4, logsGbDia: 1.5, os_gb: 8.9, db_gb: 168, logs_gb: 5.2 },
         { device: '/mnt/wal-archivo', totalGb: 1000, usadoGb: 312, gbDia: 3 },
@@ -460,8 +463,9 @@ const HISTORIA: Incidente[] = [
     accion: ['javier', 'docker', 'api-pedidos', 'reiniciar', 'docker restart: 2 contenedores'] },
   { tipo: 'servicio', srv: 'web02', origen: 'docker', nombre: 'api-pedidos', estado: 'fallido', dias: 16, hora: 3.2, minutos: 6 },
   { tipo: 'umbral', srv: 'web02', metrica: 'red', dias: 8, hora: 20.5, minutos: 7, objetivo: 1150, gravedad: 'critico' },
-  { tipo: 'umbral', srv: 'db01', metrica: 'cpu', dias: 26, hora: 10.2, minutos: 16, objetivo: 93, gravedad: 'critico', reconoce: ['marta', 5] },
-  { tipo: 'umbral', srv: 'db01', metrica: 'cpu', dias: 14, hora: 11.6, minutos: 25, objetivo: 82, gravedad: 'aviso' },
+  // db-01 solo alerta si dura más de 60 min (su regla)
+  { tipo: 'umbral', srv: 'db01', metrica: 'cpu', dias: 26, hora: 10.2, minutos: 75, objetivo: 93, gravedad: 'critico', reconoce: ['marta', 5] },
+  { tipo: 'umbral', srv: 'db01', metrica: 'cpu', dias: 14, hora: 11.6, minutos: 85, objetivo: 82, gravedad: 'aviso' },
   { tipo: 'corte', srv: 'db01', dias: 4, hora: 3.15, minutos: 7, silenciada: true },
   { tipo: 'umbral', srv: 'worker01', metrica: 'cpu', dias: 21, hora: 2.3, minutos: 12, objetivo: 99, gravedad: 'critico' },
   { tipo: 'anomalia', srv: 'worker01', metrica: 'cpu', dias: 10, hora: 15.5, minutos: 26, reconoce: ['carlos', 12] },

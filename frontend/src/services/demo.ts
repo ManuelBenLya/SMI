@@ -9,7 +9,7 @@ import { guardarSesion, TOKEN_DEMO, type RolDemo } from './sesion';
 export type { RolDemo } from './sesion';
 
 /** Día en que se generaron los informes PDF de ejemplo (public/demo/informes). */
-export const FECHA_INFORMES_DEMO = '15/12/2026';
+export const FECHA_INFORMES_DEMO = '16/12/2026';
 
 /**
  * Entra en la demo con el rol elegido. Por defecto empieza de cero; al cambiar de rol dentro de
