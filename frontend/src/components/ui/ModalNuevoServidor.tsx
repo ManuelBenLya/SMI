@@ -7,6 +7,7 @@ import BloqueConfiguracionAgente from './BloqueConfiguracionAgente';
 import Modal from './Modal';
 import { extraerMensajeError } from '@/services/api';
 import { crearServidor } from '@/services/servidorService';
+import { useRolDemo } from '@/services/sesion';
 
 interface ModalNuevoServidorProps {
   onClose: () => void;
@@ -18,6 +19,7 @@ export default function ModalNuevoServidor({ onClose, onSuccess }: ModalNuevoSer
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [tokenGenerado, setTokenGenerado] = useState<string | null>(null);
+  const rolDemo = useRolDemo();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +48,11 @@ export default function ModalNuevoServidor({ onClose, onSuccess }: ModalNuevoSer
             Instala el agente en el servidor, abre <strong className="text-title">Configurar Agente</strong> y pega estos dos valores.
           </p>
           <BloqueConfiguracionAgente token={tokenGenerado} />
+          {rolDemo && (
+            <p className="aviso-ok text-xs">
+              En la demo no hace falta instalar nada: un agente simulado se conecta a los 15 segundos y el servidor pasa a Online.
+            </p>
+          )}
           <button onClick={onClose} className="btn-primario w-full">Volver al inventario</button>
         </div>
       </Modal>

@@ -9,6 +9,8 @@
 
 Plataforma integral y escalable para la monitorización en tiempo real de servidores e infraestructura de red, bajo un modelo **SaaS B2B Multi-Tenant**. Proporciona telemetría continua de hardware, supervisión de carpetas críticas, detección de anomalías con alertas multicanal, generación de reportes ejecutivos en PDF y visualización avanzada mediante un cuadro de mando web interactivo.
 
+**[Probar la demo](https://tfg-sigma-jet.vercel.app/demo)**: entra sin cuenta en el panel de una empresa ficticia con seis servidores, como administrador o como técnico. Los datos se simulan en el navegador (detalles en [7.8](#78-demo-sin-cuenta)).
+
 ---
 
 ## Índice
@@ -33,6 +35,7 @@ Plataforma integral y escalable para la monitorización en tiempo real de servid
    - [7.5 Configuración de Alertas y Notificaciones](#75-configuración-de-alertas-y-notificaciones)
    - [7.6 Cuentas y Contraseñas](#76-cuentas-y-contraseñas)
    - [7.7 Registro de Auditoría](#77-registro-de-auditoría)
+   - [7.8 Demo sin Cuenta](#78-demo-sin-cuenta)
 8. [Variables de Entorno](#8-variables-de-entorno)
 9. [Pruebas e Integración Continua](#9-pruebas-e-integración-continua)
 10. [Autor](#10-autor)
@@ -98,6 +101,7 @@ El ecosistema conecta tres capas complementarias:
 │   │   ├── assets/fonts/       # Tipografías de los informes PDF (licencia OFL)
 │   │   └── services/           # Motor de alertas, informes PDF y notificaciones
 │   ├── alembic/                # Historial de migraciones de base de datos
+│   ├── scripts/                # Generación de los informes PDF de ejemplo de la demo
 │   ├── test/                   # Suite de pruebas (lógica, seguridad, integridad, carga)
 │   ├── Dockerfile              # Imagen Docker del Backend
 │   ├── docker-entrypoint.sh    # Aplica migraciones y arranca la API
@@ -107,8 +111,11 @@ El ecosistema conecta tres capas complementarias:
 │   ├── src/
 │   │   ├── app/                # Rutas y páginas (Dashboard, Servidores, Alertas, Equipo, etc.)
 │   │   ├── components/         # Componentes visuales reutilizables y gráficas
+│   │   ├── demo/               # Demo sin cuenta: escenario y API simulados en el navegador
 │   │   ├── hooks/              # Carga periódica de datos (useCarga)
 │   │   └── services/           # Cliente HTTP, sesión, tipos y consumo de la API
+│   ├── public/demo/informes/   # Informes PDF de ejemplo que descarga la demo
+│   ├── scripts/                # Volcado del escenario de la demo para generar esos informes
 │   ├── Dockerfile              # Imagen Docker del Frontend
 │   └── package.json            # Dependencias de Node.js
 ├── agente/                     # Agente de monitorización
@@ -319,6 +326,21 @@ La plataforma funciona bajo un modelo multi-inquilino. Para inicializar una nuev
   - **Informes:** cada PDF descargado, con el periodo.
 - Los secretos se guardan como «(oculto)»: se sabe que cambiaron, no su valor. Al borrar un usuario o un servidor su historial se conserva; al borrar la empresa, se borra con ella.
 - Los registros se conservan un año (`RETENCION_AUDITORIA_DIAS`). La API: `GET /api/auditoria/` (filtros `categoria`, `usuario`, `servidor_id`, `desde`, `hasta`, `q`; páginas con `limite` y `desplazamiento`) y `GET /api/auditoria/exportar`.
+
+### 7.8 Demo sin Cuenta
+- **Probar la demo**, en la portada o en el inicio de sesión (o directamente `/demo` y `/demo?rol=tecnico`), abre el panel de *Nébula Logística*, una empresa ficticia con seis servidores: dos web con Docker, una base de datos con el disco casi lleno, un nodo de Kubernetes, un servidor de copias desconectado y un controlador de dominio Windows silenciado. Se entra como administradora o como técnico (que solo ve sus tres servidores asignados) y se cambia de rol desde la franja superior.
+- Todo funciona en el navegador del visitante: el cliente HTTP del panel, al ver el token de la demo, responde con una API simulada (`frontend/src/demo/`) en lugar de llamar al backend. No consume recursos del servidor ni de la base de datos, no necesita que el backend esté despierto y nada se guarda: recargar la página vuelve al estado inicial.
+- La API simulada reproduce la del backend (mismas respuestas, errores y validaciones) y el escenario se genera respecto al momento de entrar:
+  - **Métricas** con ciclo diario, fines de semana, tareas programadas y un mes de historia, y **umbrales dinámicos** calculados con el mismo método que el backend (bandas de lo normal en las gráficas y en las reglas).
+  - **Alertas** abiertas al entrar (un agente caído, un contenedor fallido, otro degradado, un disco en aviso reconocido por otra persona y una CPU inusual para la hora) y otra que llega a los pocos minutos con un pico de CPU y se resuelve sola.
+  - **Acciones remotas** con su ciclo real: pendiente, enviada y completada. Arrancar el contenedor fallido lo recupera y su alerta se resuelve a los dos minutos.
+  - Alta de servidores (su agente simulado se conecta a los 15 s), reglas, silencios, técnicos, comprobaciones HTTP, equipo, ajustes y **auditoría** con un mes de registros y exportación CSV.
+- Los **informes PDF** son de ejemplo y los generó el backend real con los datos de este mismo escenario. Para rehacerlos (por ejemplo, tras cambiar el escenario):
+  ```bash
+  cd frontend && npx tsc -p scripts && node .demo-volcado/scripts/volcar-demo.js > /tmp/demo.json
+  cd ../backend && python scripts/informes_demo.py /tmp/demo.json ../frontend/public/demo/informes
+  ```
+  y se actualiza su fecha en `FECHA_INFORMES_DEMO` (`frontend/src/services/demo.ts`).
 
 ---
 

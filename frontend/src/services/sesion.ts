@@ -17,6 +17,15 @@ export interface UsuarioSesion extends UsuarioResumen {
   empresa_id: string;
 }
 
+// Sesiones de la demo (services/demo.ts): no son JWT; las responde la API simulada del navegador
+export type RolDemo = 'admin' | 'tecnico';
+export const TOKEN_DEMO: Record<RolDemo, string> = { admin: 'demo.admin', tecnico: 'demo.tecnico' };
+
+export const rolDeTokenDemo = (token: string | null | undefined): RolDemo | null =>
+  token === TOKEN_DEMO.admin ? 'admin' : token === TOKEN_DEMO.tecnico ? 'tecnico' : null;
+
+export const esTokenDemo = (token: string | null | undefined) => rolDeTokenDemo(token) !== null;
+
 const avisarCambio = () => window.dispatchEvent(new Event(EVENTO_SESION));
 
 export function guardarSesion(token: string, usuario: Usuario) {
@@ -61,6 +70,11 @@ export function useEsCliente(): boolean {
 /** null mientras no se sabe (renderizado en servidor); después, si hay token guardado. */
 export function useHaySesion(): boolean | null {
   return useSyncExternalStore(suscribir, () => localStorage.getItem(CLAVE_TOKEN) !== null, () => null);
+}
+
+/** 'admin' o 'tecnico' si la sesión es la de la demo; null si es una sesión real o no hay. */
+export function useRolDemo(): RolDemo | null {
+  return useSyncExternalStore(suscribir, () => rolDeTokenDemo(localStorage.getItem(CLAVE_TOKEN)), () => null);
 }
 
 export function useUsuarioActual(): UsuarioSesion | null {

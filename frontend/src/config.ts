@@ -8,3 +8,6 @@ export const URL_METRICAS_AGENTE = `${API_BASE}/api/metricas/`;
 export const URL_CODIGO_AGENTE = 'https://github.com/ManuelBenLya/tfg/tree/main/agente';
 
 export const NOMBRE_PRODUCTO = 'SMI';
+
+// Repositorio del proyecto (enlace "Código" de la demo)
+export const URL_REPOSITORIO = 'https://github.com/ManuelBenLya/tfg';

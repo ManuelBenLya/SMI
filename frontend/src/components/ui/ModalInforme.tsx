@@ -5,6 +5,8 @@ import { Check, Download, FileText, Loader2 } from 'lucide-react';
 
 import Modal from './Modal';
 import { extraerMensajeError } from '@/services/api';
+import { FECHA_INFORMES_DEMO } from '@/services/demo';
+import { useRolDemo } from '@/services/sesion';
 import { descargarInformeGeneral, descargarReportePdf, type PeriodoInforme } from '@/services/servidorService';
 
 const PERIODOS: { valor: PeriodoInforme; texto: string; detalle: string }[] = [
@@ -39,6 +41,7 @@ export default function ModalInforme({
   totalServidores?: number;
   onClose: () => void;
 }) {
+  const rolDemo = useRolDemo();
   const [periodo, setPeriodo] = useState<PeriodoInforme>('7d');
   const [generando, setGenerando] = useState(false);
   const [error, setError] = useState('');
@@ -110,6 +113,13 @@ export default function ModalInforme({
             ))}
           </ul>
         </div>
+
+        {rolDemo && (
+          <p className="text-xs leading-relaxed text-light">
+            En la demo se descarga un informe de ejemplo: lo generó el backend real el {FECHA_INFORMES_DEMO} con estos
+            mismos servidores, así que sus fechas son las de ese día.
+          </p>
+        )}
 
         {error && <div className="aviso-error" role="alert">{error}</div>}
 

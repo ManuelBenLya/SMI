@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# volcado de la demo para generar los informes de ejemplo (scripts/volcar-demo.ts)
+/.demo-volcado/

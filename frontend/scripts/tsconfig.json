@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "../.demo-volcado",
+    "rootDir": "..",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "es2022",
+    "incremental": false,
+    "isolatedModules": false,
+    "plugins": []
+  },
+  "include": [],
+  "files": ["volcar-demo.ts"]
+}

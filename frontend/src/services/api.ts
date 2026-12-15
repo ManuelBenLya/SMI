@@ -1,7 +1,7 @@
 import axios, { isAxiosError } from 'axios';
 
 import { API_BASE } from '@/config';
-import { cerrarSesion, obtenerToken } from './sesion';
+import { cerrarSesion, esTokenDemo, obtenerToken } from './sesion';
 
 const api = axios.create({
   baseURL: `${API_BASE}/api`,
@@ -13,6 +13,10 @@ api.interceptors.request.use((config) => {
   const token = obtenerToken();
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  // Con la sesión de la demo, responde la API simulada del navegador (se carga solo entonces)
+  if (esTokenDemo(String(config.headers.Authorization ?? '').replace(/^Bearer\s+/, ''))) {
+    config.adapter = async (peticion) => (await import('@/demo/api')).adaptadorDemo(peticion);
   }
   return config;
 });

@@ -3,13 +3,17 @@
 import { useEffect } from "react";
 
 import AuthGuard from "@/components/AuthGuard";
+import AvisoDemo from "@/components/ui/AvisoDemo";
 import Sidebar from "@/components/ui/Sidebar";
 import { useCarga } from "@/hooks/useCarga";
 import { EVENTO_ALERTAS, getAlertasActivas } from "@/services/alertaService";
+import { useRolDemo, useUsuarioActual } from "@/services/sesion";
 
 function Marco({ children }: { children: React.ReactNode }) {
+  const usuario = useUsuarioActual();
+  const rolDemo = useRolDemo();
   // El contador de la barra lateral se refresca solo, en todas las páginas
-  const alertas = useCarga(getAlertasActivas, 'alertas-barra', 30000);
+  const alertas = useCarga(getAlertasActivas, `alertas-barra|${usuario?.id ?? ''}`, 30000);
   const { recargar } = alertas;
   useEffect(() => {
     window.addEventListener(EVENTO_ALERTAS, recargar);
@@ -21,7 +25,9 @@ function Marco({ children }: { children: React.ReactNode }) {
         alertasActivas={alertas.datos?.length ?? 0}
         alertasCriticas={(alertas.datos ?? []).filter((a) => a.gravedad === 'critico').length}
       />
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-7 md:overflow-y-auto">
+      {/* Con otro usuario (en la demo se puede cambiar de rol) la página se vuelve a montar y recarga sus datos */}
+      <main key={usuario?.id} className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-7 md:overflow-y-auto">
+        {rolDemo && <AvisoDemo rol={rolDemo} />}
         {children}
       </main>
     </div>

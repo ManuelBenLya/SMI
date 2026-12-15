@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Activity, ArrowRight, BellRing, Building2, ListChecks, Mail, SlidersHorizontal } from 'lucide-react';
+import { Activity, ArrowRight, BellRing, Building2, ListChecks, Mail, MonitorPlay, SlidersHorizontal } from 'lucide-react';
 
 import { EstadoServicio, EstadoServidor } from '@/components/ui/Estado';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -76,6 +76,9 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
+            <Link href="/demo" className="btn-secundario hidden sm:inline-flex">
+              Probar la demo
+            </Link>
             <Link href="/login" className="btn-primario">
               Acceder <ArrowRight size={15} aria-hidden="true" />
             </Link>
@@ -95,12 +98,18 @@ export default function Home() {
                 SMI recoge las métricas de cada máquina, vigila los servicios que elijas y avisa a tu equipo
                 cuando algo se sale de lo normal.
               </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <Link href="/login" className="btn-primario px-5 py-2.5">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link href="/demo" className="btn-primario px-5 py-2.5">
+                  <MonitorPlay size={16} aria-hidden="true" /> Probar la demo
+                </Link>
+                <Link href="/login" className="btn-secundario px-5 py-2.5">
                   Acceder al panel <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-                <a href="#como-funciona" className="btn-secundario px-5 py-2.5">Cómo funciona</a>
+                <a href="#como-funciona" className="px-2 py-2.5 text-sm text-light hover:text-title">Cómo funciona</a>
               </div>
+              <p className="text-xs text-light">
+                La demo no necesita cuenta: una empresa ficticia con seis servidores, con datos simulados en tu navegador.
+              </p>
             </div>
             <div className="flex justify-center lg:justify-end">
               <Consola />
@@ -148,6 +157,9 @@ export default function Home() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
+              <Link href="/demo" className="btn-secundario">
+                <MonitorPlay size={15} aria-hidden="true" /> Probar la demo
+              </Link>
               <a href="mailto:soporte@smi.com" className="btn-secundario">
                 <Mail size={15} aria-hidden="true" /> soporte@smi.com
               </a>

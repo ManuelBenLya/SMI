@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Volcado temporal de scripts/volcar-demo.ts
+    ".demo-volcado/**",
   ]),
 ]);
 
