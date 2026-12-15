@@ -114,6 +114,7 @@ class LineaBaseResponse(BaseModel):
     descripcion_franja_actual: str
     actual: List[FranjaLineaBase]  # la franja de ahora, una por métrica con datos
     resumen: List[ResumenLineaBase]
+    franjas: List[FranjaLineaBase] = []  # todas las calculadas, por métrica y franja (mapa de lo normal)
 
 class ServidorUpdate(BaseModel):
     nombre: str = Field(min_length=1, max_length=100)

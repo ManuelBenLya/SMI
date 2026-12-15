@@ -66,6 +66,8 @@ export interface LineaBase {
   franja_actual: number;
   descripcion_franja_actual: string;
   actual: FranjaLineaBase[];
+  /** Todas las franjas calculadas, por métrica y franja (mapa de lo normal del panel). */
+  franjas: FranjaLineaBase[];
   resumen: ({ metrica: MetricaDinamica } & Record<EstadoFranja, number>)[];
 }
 

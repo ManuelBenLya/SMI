@@ -350,6 +350,9 @@ def test_linea_base_del_servidor(api, db_session):
     assert (actual["metrica"], actual["estado"], actual["limite"]) == ("cpu", "lista", 22.0)
     resumen = {m["metrica"]: m for m in datos["resumen"]}
     assert resumen["cpu"]["lista"] == 48 and resumen["ram"]["lista"] == 0
+    # Todas las franjas, en orden, para el mapa de lo normal del panel
+    assert [(f["metrica"], f["franja"]) for f in datos["franjas"]] == [("cpu", n) for n in range(48)]
+    assert datos["franjas"][datos["franja_actual"]] == actual
 
 
 def test_linea_base_de_otra_empresa_no_se_ve(api):

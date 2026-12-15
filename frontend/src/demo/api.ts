@@ -391,7 +391,7 @@ function lineaBase(c: Contexto, srv: ServidorDemo) {
   const actual = franja(c.ahora);
   const calculadaEn = Math.floor(c.ahora / HORA) * HORA;
   const resumen = METRICAS_DINAMICAS.map((metrica) => ({ metrica, lista: 0, aprendiendo: 0, irregular: 0, cubierta: 0 }));
-  const franjasActuales = [];
+  const franjas = [];
   const conDatos = srv.sim.desde !== null && srv.sim.desde < calculadaEn && srv.anomalias_activas;
   if (conDatos) {
     for (const [i, metrica] of METRICAS_DINAMICAS.entries()) {
@@ -399,12 +399,10 @@ function lineaBase(c: Contexto, srv: ServidorDemo) {
         const { b, limite, estado: estadoBanda } = bandaEfectiva(srv, metrica, numero, calculadaEn);
         if (b.muestras === 0) continue;
         resumen[i][estadoBanda]++;
-        if (numero === actual) {
-          franjasActuales.push({
-            metrica, franja: numero, descripcion: describirFranja(numero), estado: estadoBanda,
-            q05: b.q05, q50: b.q50, q95: b.q95, limite, muestras: b.muestras, dias: b.dias,
-          });
-        }
+        franjas.push({
+          metrica, franja: numero, descripcion: describirFranja(numero), estado: estadoBanda,
+          q05: b.q05, q50: b.q50, q95: b.q95, limite, muestras: b.muestras, dias: b.dias,
+        });
       }
     }
   }
@@ -416,8 +414,9 @@ function lineaBase(c: Contexto, srv: ServidorDemo) {
     dias_minimos: DIAS_MINIMOS,
     franja_actual: actual,
     descripcion_franja_actual: describirFranja(actual),
-    actual: franjasActuales,
+    actual: franjas.filter((f) => f.franja === actual),
     resumen,
+    franjas,
   };
 }
 

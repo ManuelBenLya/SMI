@@ -4,6 +4,7 @@ export interface PuntoGrafica {
   cpu: number | null;
   ram: number | null;
   network: number | null;
+  disk: number | null;
   // Banda de lo normal para la hora [mínimo, límite] (umbrales dinámicos); null si no hay
   bandaCpu: [number, number] | null;
   bandaRam: [number, number] | null;
@@ -33,6 +34,8 @@ export const COLOR = {
   tenue: 'rgb(var(--c-light))',
   ok: 'rgb(var(--c-ok))',
   peligro: 'rgb(var(--c-danger))',
+  aviso: 'rgb(var(--c-warn))',
+  superficie: 'rgb(var(--c-surface))',
 };
 
 export const NOMBRE_BANDA = 'Lo normal a esta hora';

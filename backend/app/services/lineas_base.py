@@ -287,9 +287,15 @@ def _franja_respuesta(linea: LineaBase, servidor: Servidor) -> dict:
 
 
 def resumen(db: Session, servidor: Servidor, ahora: Optional[datetime] = None) -> dict:
-    """Estado del aprendizaje: lo normal en la franja actual y cuántas franjas hay en cada estado."""
+    """
+    Estado del aprendizaje: lo normal en la franja actual, cuántas franjas hay en cada estado
+    y todas las franjas calculadas (el panel dibuja con ellas el mapa de lo normal).
+    """
     ahora = ahora or ahora_utc()
-    lineas = db.query(LineaBase).filter(LineaBase.servidor_id == servidor.id).all()
+    lineas = sorted(
+        db.query(LineaBase).filter(LineaBase.servidor_id == servidor.id).all(),
+        key=lambda l: (METRICAS_DINAMICAS.index(l.metrica), l.franja),
+    )
     actual = franja(ahora)
     cuentas = {metrica: {"metrica": metrica} for metrica in METRICAS_DINAMICAS}
     for linea in lineas:
@@ -303,12 +309,9 @@ def resumen(db: Session, servidor: Servidor, ahora: Optional[datetime] = None) -
         "dias_minimos": DIAS_MINIMOS,
         "franja_actual": actual,
         "descripcion_franja_actual": describir_franja(actual),
-        "actual": [
-            _franja_respuesta(linea, servidor)
-            for linea in sorted(lineas, key=lambda l: METRICAS_DINAMICAS.index(l.metrica))
-            if linea.franja == actual
-        ],
+        "actual": [_franja_respuesta(linea, servidor) for linea in lineas if linea.franja == actual],
         "resumen": list(cuentas.values()),
+        "franjas": [_franja_respuesta(linea, servidor) for linea in lineas],
     }
 
 

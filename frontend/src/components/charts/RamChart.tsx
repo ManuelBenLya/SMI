@@ -8,7 +8,8 @@ import { COLOR, ejeTick, estiloEtiquetaTooltip, estiloTooltip, formatoValor, typ
 /** Uso de RAM en % de la memoria total (el umbral de alerta también es un %). */
 export default function RamChart({ data, critico }: PropsGrafica) {
   return (
-    <div className="h-52 w-full">
+    // Crece con el panel si otro de su fila es más alto (el del disco, con la previsión)
+    <div className="min-h-52 w-full flex-1">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={COLOR.borde} />

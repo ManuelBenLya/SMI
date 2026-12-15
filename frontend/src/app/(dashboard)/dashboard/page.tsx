@@ -7,8 +7,11 @@ import NetworkChart from '@/components/charts/NetworkChart';
 import RamChart from '@/components/charts/RamChart';
 import { banda, type PuntoGrafica } from '@/components/charts/tipos';
 import ListaNodos from '@/components/dashboard/ListaNodos';
+import MapaNormal from '@/components/dashboard/MapaNormal';
+import PanelAlertasDia from '@/components/dashboard/PanelAlertasDia';
 import PanelDisco from '@/components/dashboard/PanelDisco';
 import PanelServicios from '@/components/dashboard/PanelServicios';
+import PanelTendenciaDisco from '@/components/dashboard/PanelTendenciaDisco';
 import SelectorRango from '@/components/dashboard/SelectorRango';
 import SelectorVista from '@/components/dashboard/SelectorVista';
 import Panel, { CabeceraPagina, SinDatos } from '@/components/ui/Panel';
@@ -72,6 +75,7 @@ export default function DashboardPage() {
     cpu: p.cpu_usage_pct,
     ram: p.ram_usage_pct,
     network: p.network_latency_ms,
+    disk: p.disk_usage_pct,
     bandaCpu: banda(p.banda_cpu_min, p.banda_cpu_max),
     bandaRam: banda(p.banda_ram_min, p.banda_ram_max),
     bandaRed: banda(p.banda_red_min, p.banda_red_max),
@@ -168,8 +172,6 @@ export default function DashboardPage() {
         <ListaNodos servidores={listaServidores} vista={vista} onElegir={setVistaElegida} />
       </div>
 
-      <PanelServicios servicios={vigilados.datos} conServidor={!servidorElegido} esAdmin={usuario?.rol === 'admin'} ahora={ahora} />
-
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Panel titulo="RAM · %">
           {hayRam ? <RamChart data={datosGraficas} critico={servidorElegido?.umbral_ram} /> : <SinDatos alto="h-52">{SIN_LECTURAS}</SinDatos>}
@@ -177,8 +179,18 @@ export default function DashboardPage() {
         <Panel titulo="Latencia · ms">
           {hayDatos ? <NetworkChart data={datosGraficas} critico={servidorElegido?.umbral_red} /> : <SinDatos alto="h-52">{SIN_LECTURAS}</SinDatos>}
         </Panel>
+        <PanelTendenciaDisco datos={datosGraficas} servidorElegido={servidorElegido} servidores={listaServidores} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <PanelAlertasDia vista={vista} className="lg:col-span-2" />
         <PanelDisco metricas={ultimas.datos ?? []} servidores={listaServidores} conNombre={vista === 'all'} />
       </div>
+
+      {servidorElegido && <MapaNormal key={servidorElegido.id} servidor={servidorElegido} />}
+
+      {/* Al final: con muchos servicios la tabla es larga y no debe separar las gráficas */}
+      <PanelServicios servicios={vigilados.datos} conServidor={!servidorElegido} esAdmin={usuario?.rol === 'admin'} ahora={ahora} />
     </div>
   );
 }

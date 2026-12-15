@@ -8,7 +8,8 @@ import { COLOR, ejeTick, estiloEtiquetaTooltip, estiloTooltip, formatoValor, typ
 /** Latencia de red en ms. Los intervalos sin medida (ping fallido) se dibujan como huecos. */
 export default function NetworkChart({ data, critico }: PropsGrafica) {
   return (
-    <div className="h-52 w-full">
+    // Crece con el panel si otro de su fila es más alto (el del disco, con la previsión)
+    <div className="min-h-52 w-full flex-1">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={COLOR.borde} />

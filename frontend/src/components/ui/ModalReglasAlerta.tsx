@@ -26,14 +26,14 @@ const SENSIBILIDADES: { valor: Sensibilidad; texto: string; ayuda: string }[] = 
   { valor: 'alta', texto: 'Alta', ayuda: 'Avisa antes, con más falsos positivos' },
 ];
 
-const METRICAS_DINAMICAS: { clave: MetricaDinamica; etiqueta: string; unidad: string }[] = [
+export const METRICAS_DINAMICAS: { clave: MetricaDinamica; etiqueta: string; unidad: string }[] = [
   { clave: 'cpu', etiqueta: 'CPU', unidad: '%' },
   { clave: 'ram', etiqueta: 'RAM', unidad: '%' },
   { clave: 'red', etiqueta: 'Latencia', unidad: 'ms' },
 ];
 
 /** Qué sabe ya el sistema de una métrica a esta hora. */
-function estadoFranja(franja: FranjaLineaBase | undefined, unidad: string, linea: LineaBase) {
+export function estadoFranja(franja: FranjaLineaBase | undefined, unidad: string, linea: LineaBase) {
   if (!franja) return { texto: 'sin datos a esta hora todavía', clase: 'text-light' };
   switch (franja.estado) {
     case 'aprendiendo':
