@@ -10,6 +10,7 @@ import ListaNodos from '@/components/dashboard/ListaNodos';
 import MapaNormal from '@/components/dashboard/MapaNormal';
 import PanelAlertasDia from '@/components/dashboard/PanelAlertasDia';
 import PanelDisco from '@/components/dashboard/PanelDisco';
+import PanelFlota from '@/components/dashboard/PanelFlota';
 import PanelServicios from '@/components/dashboard/PanelServicios';
 import PanelTendenciaDisco from '@/components/dashboard/PanelTendenciaDisco';
 import SelectorRango from '@/components/dashboard/SelectorRango';
@@ -25,9 +26,21 @@ import { getSerie, getUltimas } from '@/services/metricaService';
 import { getVigilados } from '@/services/servicioService';
 import { getServidores } from '@/services/servidorService';
 import { useUsuarioActual } from '@/services/sesion';
-import type { Rango } from '@/services/tipos';
+import type { Metrica, Rango, Servidor } from '@/services/tipos';
 
-const media = (valores: number[]) => (valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null);
+/** La lectura más alta de una métrica y de qué servidor es (en la vista global, el más cargado). */
+function mayor(lecturas: Metrica[], valor: (m: Metrica) => number | null) {
+  let resultado: { servidorId: string; valor: number } | null = null;
+  for (const m of lecturas) {
+    const v = valor(m);
+    if (v !== null && (!resultado || v > resultado.valor)) resultado = { servidorId: m.servidor_id, valor: v };
+  }
+  return resultado;
+}
+
+/** Color de una cifra según los límites de su servidor. */
+const tonoLimites = (valor: number, aviso: number, critico: number) =>
+  valor >= critico ? 'text-danger' : valor >= aviso ? 'text-warn' : 'text-title';
 
 function Kpi({ etiqueta, valor, unidad, sub, tono = 'text-title' }: {
   etiqueta: string;
@@ -65,7 +78,13 @@ export default function DashboardPage() {
     : 'all';
   const servidorElegido = listaServidores.find((s) => s.id === vista);
 
-  const serie = useCarga(() => getSerie(rango, vista), `serie|${rango}|${vista}`, rango === '15m' || rango === '1h' ? 10000 : 60000);
+  // Las gráficas en el tiempo son de un servidor: la vista global no las pide (una media de
+  // servidores distintos escondería al que está en apuros)
+  const serie = useCarga(
+    () => (vista === 'all' ? Promise.resolve(null) : getSerie(rango, vista)),
+    `serie|${rango}|${vista}`,
+    rango === '15m' || rango === '1h' ? 10000 : 60000,
+  );
   const ultimas = useCarga(() => getUltimas(vista), `ultimas|${vista}`, 10000);
   const alertas = useCarga(getAlertasActivas, 'alertas', 15000);
   const vigilados = useCarga(() => getVigilados(vista), `vigilados|${vista}`, 20000);
@@ -87,8 +106,24 @@ export default function DashboardPage() {
   // Valores actuales: última lectura de los servidores que siguen Online
   const online = new Set(listaServidores.filter((s) => s.estado === 'Online').map((s) => s.id));
   const lecturasActuales = (ultimas.datos ?? []).filter((m) => online.has(m.servidor_id));
-  const cpuActual = media(lecturasActuales.map((m) => m.cpu_usage_pct));
-  const ramActual = media(lecturasActuales.flatMap((m) => (m.ram_usage_pct === null ? [] : [m.ram_usage_pct])));
+  // Con un servidor, su lectura; en la vista global, la más alta y de quién es
+  const cpuActual = mayor(lecturasActuales, (m) => m.cpu_usage_pct);
+  const ramActual = mayor(lecturasActuales, (m) => m.ram_usage_pct);
+  const servidorDe = (id: string | undefined): Servidor | undefined => listaServidores.find((s) => s.id === id);
+  const kpiMetrica = (lectura: ReturnType<typeof mayor>, aviso: (s: Servidor) => number, critico: (s: Servidor) => number) => {
+    const servidor = servidorDe(lectura?.servidorId);
+    if (!lectura || !servidor) return { valor: '—', unidad: undefined, tono: 'text-title', sub: servidorElegido ? 'sin lecturas' : 'ningún servidor online' };
+    return {
+      valor: formatoNumero(lectura.valor),
+      unidad: '%',
+      tono: tonoLimites(lectura.valor, aviso(servidor), critico(servidor)),
+      sub: servidorElegido
+        ? `aviso ${aviso(servidor)} % · crítico ${critico(servidor)} %`
+        : <><span className="text-text">{servidor.nombre}</span> · el más alto de {online.size} online</>,
+    };
+  };
+  const kpiCpu = kpiMetrica(cpuActual, (s) => s.aviso_cpu ?? 80, (s) => s.umbral_cpu ?? 95);
+  const kpiRam = kpiMetrica(ramActual, (s) => s.aviso_ram ?? 85, (s) => s.umbral_ram ?? 95);
 
   const alertasVista = (alertas.datos ?? []).filter((a) => vista === 'all' || a.servidor_id === vista);
   const criticasVista = alertasVista.filter((a) => a.gravedad === 'critico').length;
@@ -105,12 +140,12 @@ export default function DashboardPage() {
       <span>media cada {describirIntervalo(serie.datos.intervalo_segundos)}</span>
     </span>
   );
-  const sufijoMedia = servidorElegido ? 'actual' : `media de ${online.size} online`;
 
   return (
     <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
       <CabeceraPagina ruta={`Infraestructura / ${servidorElegido?.nombre ?? 'Resumen'}`} titulo="Resumen del sistema">
-        <SelectorRango valor={rango} onChange={setRango} />
+        {/* El periodo solo afecta a las gráficas de un servidor */}
+        {servidorElegido && <SelectorRango valor={rango} onChange={setRango} />}
         <SelectorVista servidores={listaServidores} valor={vista} onChange={setVistaElegida} />
       </CabeceraPagina>
 
@@ -151,43 +186,48 @@ export default function DashboardPage() {
               </span>
             )}
         />
-        <Kpi
-          etiqueta="CPU"
-          valor={cpuActual === null ? '—' : formatoNumero(cpuActual)}
-          unidad={cpuActual === null ? undefined : '%'}
-          sub={servidorElegido ? `aviso ${servidorElegido.aviso_cpu ?? 80} % · crítico ${servidorElegido.umbral_cpu ?? 95} %` : sufijoMedia}
-        />
-        <Kpi
-          etiqueta="RAM"
-          valor={ramActual === null ? '—' : formatoNumero(ramActual)}
-          unidad={ramActual === null ? undefined : '%'}
-          sub={servidorElegido ? `aviso ${servidorElegido.aviso_ram ?? 85} % · crítico ${servidorElegido.umbral_ram ?? 95} %` : sufijoMedia}
-        />
+        <Kpi etiqueta={servidorElegido ? 'CPU' : 'CPU más alta'} {...kpiCpu} />
+        <Kpi etiqueta={servidorElegido ? 'RAM' : 'RAM más alta'} {...kpiRam} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Panel titulo="CPU · %" extra={intervalo} className="xl:col-span-2">
-          {hayDatos ? <CpuChart data={datosGraficas} critico={servidorElegido?.umbral_cpu} /> : <SinDatos alto="h-64">{SIN_LECTURAS}</SinDatos>}
-        </Panel>
-        <ListaNodos servidores={listaServidores} vista={vista} onElegir={setVistaElegida} />
-      </div>
+      {servidorElegido ? (
+        <>
+          {/* Un servidor: qué le pasa, con sus gráficas en el tiempo */}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <Panel titulo="CPU · %" extra={intervalo} className="xl:col-span-2">
+              {hayDatos ? <CpuChart data={datosGraficas} critico={servidorElegido.umbral_cpu} /> : <SinDatos alto="h-64">{SIN_LECTURAS}</SinDatos>}
+            </Panel>
+            <ListaNodos servidores={listaServidores} vista={vista} onElegir={setVistaElegida} />
+          </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Panel titulo="RAM · %">
-          {hayRam ? <RamChart data={datosGraficas} critico={servidorElegido?.umbral_ram} /> : <SinDatos alto="h-52">{SIN_LECTURAS}</SinDatos>}
-        </Panel>
-        <Panel titulo="Latencia · ms">
-          {hayDatos ? <NetworkChart data={datosGraficas} critico={servidorElegido?.umbral_red} /> : <SinDatos alto="h-52">{SIN_LECTURAS}</SinDatos>}
-        </Panel>
-        <PanelTendenciaDisco datos={datosGraficas} servidorElegido={servidorElegido} servidores={listaServidores} />
-      </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Panel titulo="RAM · %">
+              {hayRam ? <RamChart data={datosGraficas} critico={servidorElegido.umbral_ram} /> : <SinDatos alto="h-52">{SIN_LECTURAS}</SinDatos>}
+            </Panel>
+            <Panel titulo="Latencia · ms">
+              {hayDatos ? <NetworkChart data={datosGraficas} critico={servidorElegido.umbral_red} /> : <SinDatos alto="h-52">{SIN_LECTURAS}</SinDatos>}
+            </Panel>
+            <PanelTendenciaDisco datos={datosGraficas} servidorElegido={servidorElegido} servidores={listaServidores} />
+          </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <PanelAlertasDia vista={vista} className="lg:col-span-2" />
-        <PanelDisco metricas={ultimas.datos ?? []} servidores={listaServidores} conNombre={vista === 'all'} />
-      </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <PanelAlertasDia vista={vista} className="lg:col-span-2" />
+            <PanelDisco metricas={ultimas.datos ?? []} servidores={listaServidores} conNombre={false} />
+          </div>
 
-      {servidorElegido && <MapaNormal key={servidorElegido.id} servidor={servidorElegido} />}
+          <MapaNormal key={servidorElegido.id} servidor={servidorElegido} />
+        </>
+      ) : (
+        <>
+          {/* Toda la infraestructura: cuál necesita atención */}
+          <PanelFlota servidores={listaServidores} ultimas={ultimas.datos ?? []} alertas={alertas.datos ?? []} onElegir={setVistaElegida} ahora={ahora} />
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <PanelAlertasDia vista={vista} className="lg:col-span-2" />
+            <PanelTendenciaDisco datos={[]} servidorElegido={undefined} servidores={listaServidores} />
+          </div>
+        </>
+      )}
 
       {/* Al final: con muchos servicios la tabla es larga y no debe separar las gráficas */}
       <PanelServicios servicios={vigilados.datos} conServidor={!servidorElegido} esAdmin={usuario?.rol === 'admin'} ahora={ahora} />

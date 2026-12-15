@@ -35,6 +35,10 @@ export const COLOR = {
   ok: 'rgb(var(--c-ok))',
   peligro: 'rgb(var(--c-danger))',
   aviso: 'rgb(var(--c-warn))',
+  // Rellenos de estado (más vivos que los de texto en el tema claro)
+  rellenoOk: 'rgb(var(--c-calor-ok))',
+  rellenoAviso: 'rgb(var(--c-calor-warn))',
+  rellenoPeligro: 'rgb(var(--c-calor-danger))',
   superficie: 'rgb(var(--c-surface))',
 };
 

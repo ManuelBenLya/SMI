@@ -67,8 +67,8 @@ export default function PanelAlertasDia({ vista, className = '' }: { vista: stri
   const resumen = alertas.datos && total > 0 && (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-light">
       <span>{plural(total, 'alerta', 'alertas')}</span>
-      <Leyenda color={COLOR.peligro} texto={plural(criticas, 'crítica', 'críticas')} />
-      <Leyenda color={COLOR.aviso} texto={plural(total - criticas, 'aviso', 'avisos')} />
+      <Leyenda color={COLOR.rellenoPeligro} texto={plural(criticas, 'crítica', 'críticas')} />
+      <Leyenda color={COLOR.rellenoAviso} texto={plural(total - criticas, 'aviso', 'avisos')} />
     </span>
   );
 
@@ -93,8 +93,8 @@ export default function PanelAlertasDia({ vista, className = '' }: { vista: stri
                 formatter={(valor, nombre) => [valor, nombre]}
               />
               {/* Las críticas abajo; la separación entre tramos es el color del fondo */}
-              <Bar dataKey="criticas" name="Críticas" stackId="gravedad" fill={COLOR.peligro} stroke={COLOR.superficie} strokeWidth={1} isAnimationActive={false} />
-              <Bar dataKey="avisos" name="Avisos" stackId="gravedad" fill={COLOR.aviso} stroke={COLOR.superficie} strokeWidth={1} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="criticas" name="Críticas" stackId="gravedad" fill={COLOR.rellenoPeligro} stroke={COLOR.superficie} strokeWidth={1} isAnimationActive={false} />
+              <Bar dataKey="avisos" name="Avisos" stackId="gravedad" fill={COLOR.rellenoAviso} stroke={COLOR.superficie} strokeWidth={1} radius={[3, 3, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
