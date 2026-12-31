@@ -5,9 +5,9 @@ export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:80
 export const URL_METRICAS_AGENTE = `${API_BASE}/api/metricas/`;
 
 // Código fuente del agente (instrucciones de instalación en su README)
-export const URL_CODIGO_AGENTE = 'https://github.com/ManuelBenLya/tfg/tree/main/agente';
+export const URL_CODIGO_AGENTE = 'https://github.com/ManuelBenLya/SMI/tree/main/agente';
 
 export const NOMBRE_PRODUCTO = 'SMI';
 
 // Repositorio del proyecto (enlace "Código" de la demo)
-export const URL_REPOSITORIO = 'https://github.com/ManuelBenLya/tfg';
+export const URL_REPOSITORIO = 'https://github.com/ManuelBenLya/SMI';
