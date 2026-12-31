@@ -428,9 +428,37 @@ pip install -r requirements-dev.txt
 # Ejecución de toda la batería de pruebas
 pytest -v
 
-# Pruebas de carga con Locust (pip install locust); los tokens se pasan por variable de entorno
+# Prueba de carga sencilla (pip install locust); los tokens se pasan por variable de entorno
 SMI_AGENT_TOKENS="<token1>,<token2>" locust -f test/carga/locustfile.py --host=http://localhost:8000
 ```
+
+**Prueba de carga escalonada** (la de la sección [10.2](#102-campaña-de-diciembre-de-2026)), desde `backend/` y con `pip install locust`. Los scripts están en `test/carga/`:
+
+| Script | Para qué sirve |
+| :--- | :--- |
+| `preparar.py` | Crea los servidores de prueba, uno por agente simulado, y guarda sus tokens en `test/carga/estado.json` (permisos 600, fuera de git). Después los borra. |
+| `historial.sql` | Rellena días de lecturas pasadas, para probar sobre una base de datos con datos. Funciona con y sin TimescaleDB. |
+| `escalonada.py` | Agentes que envían cada 5 s, como el real, más personas con el panel abierto, en escalones de agentes. |
+| `resumen.py` | Una fila por escalón: lecturas por segundo frente a las esperadas, p50, p95 y p99, errores y tiempo del panel. |
+
+```bash
+# 1. Datos de prueba en una réplica local (crea una empresa nueva con la clave maestra)
+SMI_MASTER_KEY="<tu MASTER_SECRET_KEY>" python test/carga/preparar.py --host http://localhost:8000 \
+  crear --servidores 100 --empresa-nueva
+
+# 2. (Opcional) 30 días de historial: con los valores por defecto, unos 6,7 millones de lecturas
+docker compose exec -T db psql -U db_user -d app_db -v dias=30 -f - < test/carga/historial.sql
+
+# 3. Escalones de agentes:segundos; cada escalón añade su fila a resultados.jsonl
+SMI_ESCALONES="25:60,50:60,100:60" locust -f test/carga/escalonada.py --headless --only-summary \
+  --host http://localhost:8000
+python test/carga/resumen.py resultados.jsonl
+
+# 4. Borrar la empresa de prueba, con sus servidores y lecturas
+SMI_MASTER_KEY="<tu MASTER_SECRET_KEY>" python test/carga/preparar.py --host http://localhost:8000 borrar
+```
+
+Para una prueba suave contra un despliegue real, `preparar.py crear` sin `--empresa-nueva` usa una cuenta de administrador existente (`SMI_EMAIL` y `SMI_PASSWORD`, que no se guardan en ningún fichero). Crea los servidores sin alerta de desconexión ni umbrales dinámicos, y con `SMI_SOLO_NORMAL=1` ninguna lectura supera los límites, así que no se envían avisos reales. El resto de opciones (`SMI_PANEL`, `SMI_ALERTAS_PCT`, `SMI_RESULTADOS`…) están explicadas al principio de `escalonada.py`.
 
 Los resultados de las pruebas de carga están en la sección [10](#10-rendimiento-y-pruebas-de-carga).
 
@@ -464,6 +492,7 @@ El 15 de diciembre se repitieron las pruebas con la versión 1.3.0, que hace muc
 - **API:** en Docker con la imagen del backend, limitada a **1 CPU** o a **0,1 CPU** (la del plan gratuito de Render) y 512 MB de memoria. TimescaleDB, en otro contenedor sin límite.
 - **Datos:** una empresa con 1000 servidores, 100 de ellos con 30 días de historial (unos 6,7 millones de lecturas).
 - **Carga:** cada agente simulado envía, como el real, una lectura cada 5 s y la lista de sus 25 servicios cada 60 s, y un 3 % tiene la CPU alta y abre alertas reales. Además hay 2 personas con el panel abierto, que repiten sus consultas cada 10 s. Escalones de 60 s.
+- **Scripts:** `backend/test/carga/escalonada.py`, con los datos de `preparar.py` y `historial.sql` (cómo repetirla, en la sección [9](#9-pruebas-e-integración-continua)).
 
 **El fallo y su corrección.** Con la 1.3.0 la API se bloqueaba sola: cada petición retenía su conexión a la base de datos mientras esperaba un hilo libre, y los hilos esperaban conexiones que nadie soltaba. Las peticiones fallaban con un error 500 al agotar los 30 s de espera, y darle más CPU no lo arreglaba. Se probaron dos correcciones, que después incorporó la versión **1.3.1**:
 1. La lectura suelta su conexión antes de lanzar la evaluación de alertas en segundo plano, que pide otra.
