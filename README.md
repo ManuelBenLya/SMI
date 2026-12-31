@@ -27,6 +27,7 @@ Plataforma integral y escalable para la monitorización en tiempo real de servid
      - [Backend (FastAPI)](#b-backend)
      - [Frontend (Next.js)](#c-frontend)
      - [Agente Recolector (Python / PyQt6)](#d-agente-recolector)
+   - [6.3 Despliegue en la Nube (Vercel, Render y Supabase)](#63-despliegue-en-la-nube-vercel-render-y-supabase)
 7. [Guía de Uso Rápido](#7-guía-de-uso-rápido)
    - [7.1 Creación de Empresa y Primer Administrador](#71-creación-de-empresa-y-primer-administrador)
    - [7.2 Alta de Servidores y Token de Autenticación](#72-alta-de-servidores-y-token-de-autenticación)
@@ -38,7 +39,12 @@ Plataforma integral y escalable para la monitorización en tiempo real de servid
    - [7.8 Demo sin Cuenta](#78-demo-sin-cuenta)
 8. [Variables de Entorno](#8-variables-de-entorno)
 9. [Pruebas e Integración Continua](#9-pruebas-e-integración-continua)
-10. [Autor](#10-autor)
+10. [Rendimiento y Pruebas de Carga](#10-rendimiento-y-pruebas-de-carga)
+    - [10.1 Pruebas de la Memoria (septiembre de 2026)](#101-pruebas-de-la-memoria-septiembre-de-2026)
+    - [10.2 Campaña de Diciembre de 2026](#102-campaña-de-diciembre-de-2026)
+    - [10.3 Capacidad en los Planes Gratuitos](#103-capacidad-en-los-planes-gratuitos)
+11. [Líneas de Trabajo Futuro](#11-líneas-de-trabajo-futuro)
+12. [Autor](#12-autor)
 
 ---
 
@@ -156,8 +162,8 @@ La forma más rápida y reproducible de levantar todo el ecosistema (Base de dat
 
 1. **Clonar el repositorio:**
    ```bash
-   git clone https://github.com/ManuelBenLya/tfg.git
-   cd tfg
+   git clone https://github.com/ManuelBenLya/SMI.git
+   cd SMI
    ```
 
 2. **Configurar los secretos:** copia la plantilla y rellena `SECRET_KEY` y `MASTER_SECRET_KEY` con valores aleatorios (la API no arranca sin ellos):
@@ -265,6 +271,26 @@ docker run -d --name db_timescale -p 5432:5432 \
 
 ---
 
+### 6.3 Despliegue en la Nube (Vercel, Render y Supabase)
+
+La versión pública se ejecuta sobre plataformas gestionadas (PaaS y BaaS) en sus planes gratuitos, en lugar de un servidor virtual propio (VPS). Así no hay sistema operativo, cortafuegos ni certificados que mantener, y el coste de infraestructura es de 0 €:
+
+| Capa | Plataforma | Cómo se despliega |
+| :--- | :--- | :--- |
+| **Panel web** (Next.js) | Vercel ([tfg-sigma-jet.vercel.app](https://tfg-sigma-jet.vercel.app)) | Compila `frontend/` en cada push a `main`. `NEXT_PUBLIC_API_URL` apunta a la API y se incrusta al compilar. |
+| **API** (FastAPI + Uvicorn) | Render, servicio web con Docker | Construye `backend/Dockerfile` en cada push a `main`. Al arrancar, el contenedor aplica las migraciones pendientes (`alembic upgrade head`) y después levanta la API. |
+| **Base de datos** | Supabase (PostgreSQL gestionado) | Copias de seguridad y cifrado a cargo de Supabase. |
+
+- **Secretos:** se definen como variables de entorno en Render (`SECRET_KEY`, `MASTER_SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` con la URL del panel, `FRONTEND_URL` y, si se quiere correo global, `SMTP_*`), nunca en el código. Sin `SECRET_KEY` ni `MASTER_SECRET_KEY` la API se niega a arrancar, para no desplegar por error con claves conocidas.
+- **Conexión con Supabase:** la conexión directa de Supabase solo es accesible por IPv6, y el plan gratuito de Render no tiene IPv6. Por eso `DATABASE_URL` apunta al *pooler* de conexiones de Supabase, que sí ofrece una dirección IPv4.
+- **TimescaleDB es opcional:** si la extensión existe, las migraciones crean las medias horarias como agregación continua; si no, como una vista normal de PostgreSQL, y la aplicación funciona igual.
+- **Integración y despliegue continuos:** GitHub Actions ejecuta las pruebas en cada push (sección [9](#9-pruebas-e-integración-continua)), y Vercel y Render publican solos la nueva versión cuando llega a `main`.
+- **Arranque en frío:** el plan gratuito de Render duerme el servicio tras 15 minutos sin peticiones, y la primera petición después tarda unos 30 s (33 s medidos). La [demo](#78-demo-sin-cuenta) no depende de ello, porque no llama a la API.
+- **Distribución del agente:** Vercel no sirve de forma fiable los ejecutables del agente (prueba CP-07 de la memoria), así que la página **Ajustes** del panel muestra las instrucciones de instalación y enlaza al código del agente en este repositorio. Cada equipo lo ejecuta con Python o lo empaqueta con PyInstaller.
+- **Capacidad:** en los planes gratuitos el límite está en la CPU de Render y en los 500 MB de Supabase, no en el diseño. Las cifras están en la sección [10.3](#103-capacidad-en-los-planes-gratuitos).
+
+---
+
 ## 7. Guía de Uso Rápido
 
 ### 7.1 Creación de Empresa y Primer Administrador
@@ -280,7 +306,15 @@ La plataforma funciona bajo un modelo multi-inquilino. Para inicializar una nuev
        "password": "PasswordSegura123!"
      }'
    ```
+   La respuesta incluye el `empresa_id` de la nueva empresa.
 2. Accede al panel web en [http://localhost:3000/login](http://localhost:3000/login) e inicia sesión con las credenciales registradas.
+3. Para dar de baja una empresa se usa la misma clave y su `empresa_id`. Es irreversible: borra en cascada sus usuarios, servidores, métricas, alertas y registro de auditoría.
+   ```bash
+   curl -X DELETE "http://localhost:8000/api/usuarios/empresa-master/<empresa_id>" \
+     -H "x-master-key: <tu MASTER_SECRET_KEY>"
+   ```
+
+Estas dos rutas son las del **superadministrador** de la plataforma y no se usan desde el panel. La clave maestra no se comparte con las empresas; en un despliegue propio, quien la tenga controla todas las empresas.
 
 ### 7.2 Alta de Servidores y Token de Autenticación
 1. Una vez dentro del panel, dirígete a la sección **Servidores** y haz clic en **Añadir Servidor**.
@@ -398,12 +432,132 @@ pytest -v
 SMI_AGENT_TOKENS="<token1>,<token2>" locust -f test/carga/locustfile.py --host=http://localhost:8000
 ```
 
+Los resultados de las pruebas de carga están en la sección [10](#10-rendimiento-y-pruebas-de-carga).
+
 ---
 
-## 10. Autor
+## 10. Rendimiento y Pruebas de Carga
 
-- **Manuel Benítez Lyashenko**
-- **María Luque Ródriguez**
-- **Antonio Araúzo Azofra**
+Se ha medido con **Locust** en dos campañas. Las cifras dependen mucho de la versión de la API y del entorno, así que cada tabla dice con qué se midió. *p50*, *p95* y *p99* son percentiles del tiempo de respuesta, «errores» es el porcentaje de peticiones fallidas y «—» indica que no se midió.
+
+### 10.1 Pruebas de la Memoria (septiembre de 2026)
+
+- **Entorno:** producción (Render y Supabase en sus planes gratuitos), el 6 de septiembre de 2026, con la versión de entonces.
+- **Carga:** `backend/test/carga/locustfile.py`. Cada agente simulado envía una lectura cada 9–11 s a `POST /api/metricas/`.
+- **Valores:** leídos de las gráficas de Locust que recoge la memoria del TFG.
+
+| Escenario | Agentes | Peticiones/s | Tiempo medio | p95 | Errores |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| Carga nominal | 1 | ~0,1 | 570–820 ms | 390–820 ms | 0 % |
+| Carga nominal | 10 | ~1 | 480–630 ms | 390–700 ms | 0 % |
+| Carga progresiva | De 0 a 100 en minuto y medio | Hasta ~10 | 410–600 ms | 480–850 ms | 0 % |
+| Estrés, primeros 30 s | De 0 a 1000 de golpe | ~2,3 (llegaban ~100) | ~5 s | ~7 s | 0 % |
+| Estrés, a partir de los 30 s | 1000 | 0 | ~16 s | ~37 s | El servicio deja de responder |
+
+Con 100 agentes la API respondió sin errores y con un p95 por debajo de 1 s. Con 1000 a la vez, la instancia gratuita se saturó: atendía unas 2 peticiones por segundo de las ~100 que llegaban, el resto se encolaba y, a los 30 s, dejó de responder hasta que Render la reinició y se liberaron las conexiones colgadas con la base de datos.
+
+### 10.2 Campaña de Diciembre de 2026
+
+El 15 de diciembre se repitieron las pruebas con la versión 1.3.0, que hace mucho más trabajo por lectura que la de septiembre. Entonces cada lectura solo se comparaba con límites fijos; ahora dispara la evaluación de las alertas sobre varios minutos de historia, los umbrales dinámicos y los servicios vigilados, así que las cifras de las dos campañas no son comparables. Se usó una réplica local, para llevarla al límite sin gastar el plan gratuito, y una prueba suave en producción.
+
+**Réplica local:**
+- **API:** en Docker con la imagen del backend, limitada a **1 CPU** o a **0,1 CPU** (la del plan gratuito de Render) y 512 MB de memoria. TimescaleDB, en otro contenedor sin límite.
+- **Datos:** una empresa con 1000 servidores, 100 de ellos con 30 días de historial (unos 6,7 millones de lecturas).
+- **Carga:** cada agente simulado envía, como el real, una lectura cada 5 s y la lista de sus 25 servicios cada 60 s, y un 3 % tiene la CPU alta y abre alertas reales. Además hay 2 personas con el panel abierto, que repiten sus consultas cada 10 s. Escalones de 60 s.
+
+**El fallo y su corrección.** Con la 1.3.0 la API se bloqueaba sola: cada petición retenía su conexión a la base de datos mientras esperaba un hilo libre, y los hilos esperaban conexiones que nadie soltaba. Las peticiones fallaban con un error 500 al agotar los 30 s de espera, y darle más CPU no lo arreglaba. Se probaron dos correcciones, que después incorporó la versión **1.3.1**:
+1. La lectura suelta su conexión antes de lanzar la evaluación de alertas en segundo plano, que pide otra.
+2. Las comprobaciones del token del agente y de la sesión del usuario sueltan su conexión antes de pasar al endpoint.
+
+**Con 1 CPU:**
+
+| Agentes | Lecturas/s esperadas | 1.3.0 | Solo la corrección 1 | 1.3.1 (las dos) |
+| ---: | ---: | :--- | :--- | :--- |
+| 25 | 5 | 34 % de errores | 0 % · p95 0,60–0,68 s | — |
+| 50 | 10 | 69 % de errores | 0 % · p95 0,77 s | 0 % · p95 0,58 s |
+| 100 | 20 | 87 % de errores | 49 % de errores | 0 % · p95 1,2 s |
+| 150 | 30 | — | 77 % de errores | 0 % · p95 1,9 s |
+| 200 | 40 | 96 % de errores | 79 % de errores | 0 % · p95 2,3 s |
+| 300 | 60 | 100 % de errores | 100 % de errores | **0 % · p95 3,4 s** |
+| 400 | 80 | 91 % de errores | — | — |
+
+Resultados de la 1.3.1 con 1 CPU:
+- Atendió todas las lecturas: 59,9 por segundo con 300 agentes, con un p50 de 2,1 s y un p99 de 3,8 s.
+- El panel respondió con un p95 de 0,9 s con 50 agentes y de 4,7 s con 300.
+- La API usó de media el 58 % de su CPU (máximo 106 %) y 134 MiB de memoria; la base de datos, el 53 % de un núcleo y 328 MiB.
+
+**Con 0,1 CPU, como el plan gratuito de Render:**
+
+| Agentes | Lecturas/s esperadas | 1.3.0 | Solo la corrección 1 | 1.3.1 (las dos)¹ |
+| ---: | ---: | :--- | :--- | :--- |
+| 5 | 1 | 0 % · p95 0,89 s | 0 % · p95 1,2 s | — |
+| 10 | 2 | 0 % · p95 0,98 s | 0 % · p95 1,4 s | 0 % · p95 6,5 s · 1,4 lecturas/s |
+| 20 | 4 | 8 % de errores · p95 29 s | 0,3 % · p95 4,6 s | 0 % · p95 14 s · 1,8 lecturas/s |
+| 30 | 6 | 19 % de errores | 0,7 % · p95 4,4 s | 0 % · p95 19 s · 1,8 lecturas/s |
+| 40 | 8 | 71 % de errores | 0 % · p95 4,3 s · 7,6 lecturas/s | 0 % · p95 19 s · 2,3 lecturas/s |
+| 60 | 12 | 74 % de errores | 2,4 % · p95 32 s · 4,0 lecturas/s | 0 % · p95 23 s · 3,0 lecturas/s |
+
+¹ La columna de la 1.3.1 se midió una hora después que las demás, con la base de datos más cargada por las tandas anteriores. Repetidas las dos variantes en esas mismas condiciones con 10 y 20 agentes:
+
+| Variante | Lecturas/s (10 / 20 agentes) | p95 (10 / 20 agentes) |
+| :--- | :--- | :--- |
+| Solo la corrección 1 | 1,6 / 2,3 | 6,0 / 10 s |
+| 1.3.1 | 1,4 / 1,9 | 6,6 / 14 s |
+
+Así que la diferencia con las otras columnas se debe sobre todo al estado de la base de datos. La segunda corrección cuesta un 10–15 % con 0,1 CPU, a cambio de que la API no se bloquee con más CPU. Una primera tanda con la 1.3.0 (de 10 a 200 agentes) ya dio un 15 % de errores con 10 agentes y más del 90 % a partir de 150; la tabla recoge su repetición.
+
+Con 0,1 CPU el límite es la propia CPU: cada lectura cuesta unos 100 ms, y la evaluación de alertas que la sigue, otros 110–200 ms. Eso da para unos **10–15 agentes** enviando cada 5 s. Por encima, la 1.3.1 no pierde lecturas (0 % de errores hasta 60 agentes), pero se encolan y tardan cada vez más.
+
+**Producción, con Render y Supabase gratuitos y la versión 1.3.0.** Fue una prueba suave, para no gastar el plan gratuito ni enviar alertas reales:
+- 8 servidores de prueba, que se borraron al terminar;
+- lecturas siempre por debajo de los límites;
+- 1 persona con el panel abierto;
+- escalones de 60 s.
+
+| Agentes | Lecturas/s | p50 | p95 | p99 | Errores | Panel (p95) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 0,4 | 350 ms | 680 ms | 720 ms | 0 % | 650 ms |
+| 4 | 0,8 | 350 ms | 600 ms | 640 ms | 0 % | 1,1 s |
+| 8 | 1,6 | 340 ms | 790 ms | 1,6 s | 0 % | 630 ms |
+
+La primera petición, con el servicio dormido, tardó 33 s en responder.
+
+### 10.3 Capacidad en los Planes Gratuitos
+
+- **CPU de Render (0,1 CPU):** unos **10–15 agentes** enviando cada 5 s (sección 10.2).
+- **Almacenamiento de Supabase (500 MB).** Es el límite real:
+  - cada lectura ocupa unos 477 bytes con sus índices;
+  - un agente que envía cada 5 s, con la retención por defecto de 30 días, ocupa unos 248 MB, así que caben **1 o 2 agentes**;
+  - con `RETENCION_METRICAS_DIAS=7` caben unos 7;
+  - si además el agente enviara cada 30 s (hoy envía cada 5 s), cabrían unos 45.
+- **Horas de Render (750 al mes):** si los agentes no dejan dormir al servicio, gasta 744 h al mes, dentro del límite.
+- **Tráfico:** unos 0,8 GB al mes por agente.
+
+Con 1 CPU, la 1.3.1 atendió 300 agentes sin errores, así que para más agentes basta con planes de pago de Render y Supabase, sin cambiar el diseño.
+
+---
+
+## 11. Líneas de Trabajo Futuro
+
+Recogidas de la memoria del TFG y de las pruebas de carga:
+
+1. **Más agentes con el mismo plan:** evaluar las alertas como mucho una vez por minuto y servidor, en lugar de tras cada lectura de 5 s. Las alertas ya exigen que el problema dure al menos un minuto (5 por defecto), así que apenas cambiaría cuándo se abren y se ahorraría la mayor parte del coste de cada lectura.
+2. **Distribución del agente:** alojar sus ejecutables en un almacenamiento de objetos compatible con S3 (Amazon S3, Google Cloud Storage o Supabase Storage) y añadirle actualización automática.
+3. **Predicción:** la previsión del disco ya usa la tendencia de 7 días. El siguiente paso son modelos de series temporales (ARIMA o redes LSTM) que anticipen problemas y detecten cambios de tendencia que los percentiles por franja no captan.
+4. **Más plataformas:** empaquetado nativo del agente para macOS (`.dmg`) y sistemas BSD.
+5. **Tiempo real:** WebSockets o Server-Sent Events en el panel en lugar de consultas periódicas, y gRPC sobre HTTP/2 para la ingesta con miles de servidores.
+6. **Seguridad:**
+   - doble factor (TOTP) para los administradores;
+   - registro de auditoría encadenado o firmado, para que tampoco pueda alterarlo quien acceda directamente a la base de datos;
+   - aprobación de un segundo administrador para las acciones más sensibles.
+7. **Informes programados:** envío periódico por correo del informe general de la semana o del mes, e intervalos de fechas personalizados.
+8. **Más gestión de servicios:** acciones sobre servicios de Windows, CronJobs y Jobs de Kubernetes, y consumo de CPU y memoria de cada contenedor.
+
+---
+
+## 12. Autor
+
+- **Autor:** Manuel Benítez Lyashenko
+- **Directores:** María Luque Rodríguez y Antonio Araúzo Azofra
 - Trabajo Fin de Grado — *Grado en Ingeniería Informática (Mención en Ingeniería del Software)*
 - Escuela Politécnica Superior de Córdoba (**EPSC**), Universidad de Córdoba (**UCO**)
