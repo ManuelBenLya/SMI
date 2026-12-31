@@ -11,6 +11,41 @@ Plataforma integral y escalable para la monitorización en tiempo real de servid
 
 **[Probar la demo](https://tfg-sigma-jet.vercel.app/demo)**: entra sin cuenta en el panel de una empresa ficticia con seis servidores, como administrador o como técnico. Los datos se simulan en el navegador (detalles en [7.8](#78-demo-sin-cuenta)).
 
+<p align="center">
+  <a href="https://tfg-sigma-jet.vercel.app/demo"><img src="assets/capturas/panel-global.png" alt="Panel principal de SMI: servidores online, alertas activas, una fila por servidor con su CPU, RAM, disco y latencia, alertas de los últimos 14 días y previsión del disco" width="100%"></a>
+</p>
+
+### Capturas
+
+Todas son de la [demo](https://tfg-sigma-jet.vercel.app/demo) publicada, con sus datos simulados. Pulsa una para verla a tamaño completo.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="assets/capturas/panel-servidor.png"><img src="assets/capturas/panel-servidor.png" alt="Panel de un servidor con las gráficas de CPU, RAM, latencia y disco, la previsión del disco y el mapa de lo normal de cada hora"></a><br><sub><b>Un servidor.</b> Gráficas con la banda de lo normal para cada hora, previsión del disco y el mapa de lo normal de cada hora (en rojo, la copia nocturna de db-01).</sub></td>
+    <td width="50%" valign="top"><a href="assets/capturas/panel-global-claro.png"><img src="assets/capturas/panel-global-claro.png" alt="Panel principal en tema claro"></a><br><sub><b>Tema claro.</b> El mismo panel con el tema claro, que se cambia desde la barra lateral.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="assets/capturas/servidores.png"><img src="assets/capturas/servidores.png" alt="Inventario de servidores con sus límites, estado, servicios vigilados y acciones"></a><br><sub><b>Servidores.</b> Inventario con los límites de cada uno, su estado y sus servicios vigilados, y las acciones: servicios, informe PDF, renombrar, técnicos asignados, reglas de alerta, token y baja.</sub></td>
+    <td width="50%" valign="top"><a href="assets/capturas/reglas-alerta.png"><img src="assets/capturas/reglas-alerta.png" alt="Ventana de reglas de alerta con límites de aviso y crítico, duración, umbrales dinámicos y silencio de mantenimiento"></a><br><sub><b>Reglas de alerta.</b> Aviso y crítico por métrica, duración, alerta de desconexión, umbrales dinámicos con lo aprendido para la hora actual y silencio de mantenimiento.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="assets/capturas/servicios.png"><img src="assets/capturas/servicios.png" alt="Página de servicios vigilados con filtros por origen y acciones de arrancar, reiniciar y parar"></a><br><sub><b>Servicios.</b> Los vigilados de todos los servidores (sistema, Docker, Kubernetes y HTTP), con acciones remotas para los administradores.</sub></td>
+    <td width="50%" valign="top"><a href="assets/capturas/servicios-servidor.png"><img src="assets/capturas/servicios-servidor.png" alt="Ventana para elegir los servicios vigilados de un servidor, en la pestaña de Docker"></a><br><sub><b>Elegir qué se vigila.</b> Los servicios que informa el agente, por origen, con buscador y filtros por estado.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="assets/capturas/alertas.png"><img src="assets/capturas/alertas.png" alt="Centro de alertas con alertas críticas y avisos de métricas, servicios, conexión y anomalías"></a><br><sub><b>Alertas.</b> Activas e historial, con su gravedad, el valor frente al límite, la duración y quién las ha reconocido. La etiqueta «anomalía» marca un valor inusual para la hora.</sub></td>
+    <td width="50%" valign="top"><a href="assets/capturas/auditoria.png"><img src="assets/capturas/auditoria.png" alt="Registro de auditoría con filtros y exportación a CSV"></a><br><sub><b>Auditoría.</b> Quién ha hecho qué, cuándo y desde qué IP, con el antes y el después de cada cambio, filtros y exportación a CSV.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="assets/capturas/informe-general.png"><img src="assets/capturas/informe-general.png" alt="Primera página del informe PDF general de la infraestructura"></a><br><sub><b>Informe PDF general.</b> Servidores ordenados de peor a mejor, los que necesitan atención y una tabla con los valores coloreados según los límites de cada uno.</sub></td>
+    <td width="50%" valign="top"><a href="assets/capturas/informe-servidor.png"><img src="assets/capturas/informe-servidor.png" alt="Primera página del informe PDF de un servidor"></a><br><sub><b>Informe PDF de un servidor.</b> Diagnóstico con recomendaciones, disponibilidad, media, p95 y máximo de cada métrica, y gráficas con la banda de lo normal.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="assets/capturas/portada.png"><img src="assets/capturas/portada.png" alt="Portada pública de SMI con el botón Probar la demo"></a><br><sub><b>Portada.</b> Con el acceso a la demo sin cuenta.</sub></td>
+    <td width="50%" valign="top"><a href="assets/capturas/movil-panel.png"><img src="assets/capturas/movil-panel.png" alt="Panel principal en el móvil" width="48%"></a> <a href="assets/capturas/movil-mapa.png"><img src="assets/capturas/movil-mapa.png" alt="Mapa de lo normal de cada hora en el móvil" width="48%"></a><br><sub><b>En el móvil.</b> El panel principal y el mapa de lo normal de cada hora.</sub></td>
+  </tr>
+</table>
+
 ---
 
 ## Índice
